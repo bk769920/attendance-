@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Attendance Tracker with History</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        button { margin: 5px; padding: 5px 10px; }
+        .present { color: green; }
+        .absent { color: red; }
+        .history-section { margin-top: 40px; border-top: 1px solid #ccc; padding-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Class Attendance Tracker</h1>
+    <div>
+        <input type="text" id="name" placeholder="Student Name">
+        <input type="text" id="roll" placeholder="Roll Number">
+        <button onclick="addStudent()">Add Student</button>
+    </div>
+    
+    <div>
+        <label for="sessionDate">Attendance Date:</label>
+        <input type="date" id="sessionDate" value="">
+        <button onclick="saveAttendance()">Save Attendance for Date</button>
+    </div>
+    
+    <table id="attendanceTable">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Roll Number</th>
+                <th>Current Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="studentList"></tbody>
+    </table>
+
+    <div class="history-section">
+        <h2>View Attendance History</h2>
+        <label for="historyDate">Select Date:</label>
+        <select id="historyDate" onchange="loadHistory()"></select>
+        <table id="historyTable" style="display: none;">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Roll Number</th>
+                    <th>Status on Selected Date</th>
+                </tr>
+            </thead>
+            <tbody id="historyList"></tbody>
+        </table>
+    </div>
+
+    <script>
+        let students = JSON.parse(localStorage.getItem('students')) || [];
+        let history = JSON.parse(localStorage.getItem('history')) || [];
+
+        function renderTable() {
+            const tbody = document.getElementById('studentList');
+            tbody.innerHTML = '';
+            students.forEach((student, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${student.name}</td>
+                    <td>${student.roll}</td>
+                    <td class="${student.status}">${student.status}</td>
+                    <td>
+                        <button onclick="markPresent(${index})">Present</button>
+                        <button onclick="markAbsent(${index})">Absent</button>
+                        <button onclick="removeStudent(${index})">Remove</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function addStudent() {
+            const name = document.getElementById('name').value.trim();
+            const roll = document.getElementById('roll').value.trim();
+            if (name && roll && !students.some(s => s.roll === roll)) {
+                students.push({ name, roll, status: 'absent' });
+                localStorage.setItem('students', JSON.stringify(students));
+                document.getElementById('name').value = '';
+                document.getElementById('roll').value = '';
+                renderTable();
+                updateHistoryDropdown();
+            } else {
+                alert('Please enter unique name and roll number.');
+            }
+        }
+
+        function markPresent(index) {
+            students[index].status = 'present';
+            localStorage.setItem('students', JSON.stringify(students));
+            renderTable();
+        }
+
+        function markAbsent(index) {
+            students[index].status = 'absent';
+            localStorage.setItem('students', JSON.stringify(students));
+            renderTable();
+        }
+
+        function removeStudent(index) {
+            students.splice(index, 1);
+            localStorage.setItem('students', JSON.stringify(students));
+            renderTable();
+            updateHistoryDropdown();
+        }
+
+        function saveAttendance() {
+            const date = document.getElementById('sessionDate').value;
+            if (!date) {
+                alert('Please select a date.');
+                return;
+            }
+            const records = students.map(s => ({ roll: s.roll, status: s.status }));
+            const existingIndex = history.findIndex(h => h.date === date);
+            if (existingIndex >= 0) {
+                history[existingIndex].records = records;
+            } else {
+                history.push({ date, records });
+            }
+            localStorage.setItem('history', JSON.stringify(history));
+            updateHistoryDropdown();
+            alert('Attendance saved for ' + date);
+        }
+
+        function updateHistoryDropdown() {
+            const select = document.getElementById('historyDate');
+            select.innerHTML = '<option value="">Select a date</option>';
+            history.forEach(h => {
+                const option = document.createElement('option');
+                option.value = h.date;
+                option.textContent = h.date;
+                select.appendChild(option);
+            });
+        }
+
+        function loadHistory() {
+            const date = document.getElementById('historyDate').value;
+            const table = document.getElementById('historyTable');
+            const tbody = document.getElementById('historyList');
+            if (!date) {
+                table.style.display = 'none';
+                return;
+            }
+            const session = history.find(h => h.date === date);
+            if (!session) return;
+            tbody.innerHTML = '';
+            students.forEach(student => {
+                const record = session.records.find(r => r.roll === student.roll);
+                const status = record ? record.status : 'Not recorded';
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${student.name}</td>
+                    <td>${student.roll}</td>
+                    <td class="${status}">${status}</td>
+                `;
+                tbody.appendChild(row);
+            });
+            table.style.display = 'table';
+        }
+
+        // Initialize
+        renderTable();
+        updateHistoryDropdown();
+    </script>
+</body>
+</html>
